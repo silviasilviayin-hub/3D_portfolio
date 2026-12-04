@@ -1,119 +1,45 @@
+import { Suspense, useState } from "react";
 import { Canvas } from "@react-three/fiber";
-import { Suspense, useEffect, useRef, useState } from "react";
+import PixelMoon from "../models/PixelMoon";
 
-import sakura from "../assets/sakura.mp3";
-import { HomeInfo, Loader } from "../components";
-import { soundoff, soundon } from "../assets/icons";
-import { Bird, Island, Plane, Sky } from "../models";
-
-const Home = () => {
-  const audioRef = useRef(new Audio(sakura));
-  audioRef.current.volume = 0.4;
-  audioRef.current.loop = true;
-
-  const [currentStage, setCurrentStage] = useState(1);
-  const [isRotating, setIsRotating] = useState(false);
-  const [isPlayingMusic, setIsPlayingMusic] = useState(false);
-
-  useEffect(() => {
-    if (isPlayingMusic) {
-      audioRef.current.play();
-    }
-
-    return () => {
-      audioRef.current.pause();
-    };
-  }, [isPlayingMusic]);
-
-  const adjustBiplaneForScreenSize = () => {
-    let screenScale, screenPosition;
-
-    // If screen width is less than 768px, adjust the scale and position
-    if (window.innerWidth < 768) {
-      screenScale = [1.5, 1.5, 1.5];
-      screenPosition = [0, -1.5, 0];
-    } else {
-      screenScale = [3, 3, 3];
-      screenPosition = [0, -4, -4];
-    }
-
-    return [screenScale, screenPosition];
-  };
-
-  const adjustIslandForScreenSize = () => {
-    let screenScale, screenPosition;
-
-    if (window.innerWidth < 768) {
-      screenScale = [0.9, 0.9, 0.9];
-      screenPosition = [0, -6.5, -43.4];
-    } else {
-      screenScale = [1, 1, 1];
-      screenPosition = [0, -6.5, -43.4];
-    }
-
-    return [screenScale, screenPosition];
-  };
-
-  const [biplaneScale, biplanePosition] = adjustBiplaneForScreenSize();
-  const [islandScale, islandPosition] = adjustIslandForScreenSize();
-
-  return (
-    <section className='w-full h-screen relative'>
-      <div className='absolute top-28 left-0 right-0 z-10 flex items-center justify-center'>
-        {currentStage && <HomeInfo currentStage={currentStage} />}
-      </div>
-
-      <Canvas
-        className={`w-full h-screen bg-transparent ${
-          isRotating ? "cursor-grabbing" : "cursor-grab"
-        }`}
-        camera={{ near: 0.1, far: 1000 }}
-      >
-        <Suspense fallback={<Loader />}>
-          <directionalLight position={[1, 1, 1]} intensity={2} />
-          <ambientLight intensity={0.5} />
-          <pointLight position={[10, 5, 10]} intensity={2} />
-          <spotLight
-            position={[0, 50, 10]}
-            angle={0.15}
-            penumbra={1}
-            intensity={2}
-          />
-          <hemisphereLight
-            skyColor='#b1e1ff'
-            groundColor='#000000'
-            intensity={1}
-          />
-
-          <Bird />
-          <Sky isRotating={isRotating} />
-          <Island
-            isRotating={isRotating}
-            setIsRotating={setIsRotating}
-            setCurrentStage={setCurrentStage}
-            position={islandPosition}
-            rotation={[0.1, 4.7077, 0]}
-            scale={islandScale}
-          />
-          <Plane
-            isRotating={isRotating}
-            position={biplanePosition}
-            rotation={[0, 20.1, 0]}
-            scale={biplaneScale}
-          />
-        </Suspense>
-      </Canvas>
-
-      <div className='absolute bottom-2 left-2'>
-        <img
-          src={!isPlayingMusic ? soundoff : soundon}
-          alt='jukebox'
-          onClick={() => setIsPlayingMusic(!isPlayingMusic)}
-          className='w-10 h-10 cursor-pointer object-contain'
-        />
-      </div>
-    </section>
-  );
+const stations = {
+  "MISSION CONTROL": "A personal archive of journeys, work, and the things that brought me here.",
+  "ART DOME": "A small habitat for drawings, knitting, experiments, and things still taking shape.",
+  "MUSIC MODULE": "Music projects, creator stories, and a few years spent building things around sound.",
 };
 
-export default Home;
+export default function Home() {
+  const [selected, setSelected] = useState("");
+  return (
+    <main className="moon-screen">
+      <header className="moon-header">
+        <a className="pixel-mark" href="/">SY<span>✦</span></a>
+        <div className="moon-coordinates">LUNAR ARCHIVE <span> / </span> SECTOR 01</div>
+        <div className="signal"><i /> SIGNAL ONLINE</div>
+      </header>
+      <section className="moon-intro">
+        <p className="eyebrow">A SMALL WORLD, STILL IN ORBIT</p>
+        <h1>WALK<br/><span>ON MY MOON.</span></h1>
+        <p className="intro-copy">A living archive of work, ideas, and little discoveries.<br/>Take your time. Look around.</p>
+      </section>
+      <div className="moon-canvas">
+        <Canvas camera={{ position: [0, 3.3, 9.2], fov: 38 }} dpr={[1, 1.6]}>
+          <Suspense fallback={null}><PixelMoon onSelect={setSelected} /></Suspense>
+        </Canvas>
+      </div>
+      <div className="moon-hud">
+        <div><span className="hud-label">CURRENT LOCATION</span><strong>THE MOON · 001</strong></div>
+        <div className="drag-hint">↔ DRAG TO ORBIT <span>·</span> CLICK A MODULE</div>
+        <div><span className="hud-label">MISSION STATUS</span><strong>EXPLORATION ACTIVE</strong></div>
+      </div>
+      {selected && <div className="station-card">
+        <button className="close-station" onClick={() => setSelected("")}>×</button>
+        <p className="eyebrow">TRANSMISSION RECEIVED</p>
+        <h2>{selected}</h2>
+        <p>{stations[selected] || "This station is being prepared. New discoveries will be added soon."}</p>
+        <span className="station-status">● MODULE UNLOCKED</span>
+      </div>}
+      <footer className="moon-footer"><span>PIXEL MOON PROJECT</span><span>EST. 2026</span></footer>
+    </main>
+  );
+}
