@@ -1,4 +1,4 @@
-import { useRef } from "react";
+import { useEffect, useRef } from "react";
 import { useFrame } from "@react-three/fiber";
 import { OrbitControls, Stars } from "@react-three/drei";
 import * as THREE from "three";
@@ -9,6 +9,15 @@ const block = (position, scale, color, rotation = [0, 0, 0]) => (
     <meshStandardMaterial color={color} flatShading roughness={1} />
   </mesh>
 );
+
+const STATIONS = [
+  { name: "MISSION CONTROL", x: -1.05, y: 0.65 },
+  { name: "ART DOME", x: 0.65, y: 1.05 },
+  { name: "MUSIC MODULE", x: 1.35, y: -0.65 },
+  { name: "FASHION LAB", x: -1.9, y: -0.75 },
+  { name: "ORBITAL WORKSHOP", x: 0.05, y: -1.55 },
+  { name: "OBSERVATORY", x: 1.85, y: 0.2 },
+];
 
 function Base({ position, title, onSelect, accent = "#c8c0ad", width = 1 }) {
   return (
@@ -26,20 +35,92 @@ function Base({ position, title, onSelect, accent = "#c8c0ad", width = 1 }) {
 }
 
 function Rover({ position }) {
-  return (
-    <group position={position} rotation={[0, -0.25, 0]}>
-      {block([0, 0.18, 0], [0.72, 0.2, 0.42], "#71685c")}
-      {block([0.02, 0.34, 0], [0.38, 0.18, 0.32], "#b9ae98")}
-      {[-0.25, 0.25].map((x) => [-0.22, 0.22].map((z) => (
-        <mesh key={x + ":" + z} position={[x, 0.08, z]}>
-          <cylinderGeometry args={[0.12, 0.12, 0.1, 6]} />
-          <meshStandardMaterial color="#393633" flatShading />
-        </mesh>
-      )))}
-      {block([0.34, 0.48, 0], [0.08, 0.38, 0.08], "#b9ae98")}
-      {block([0.34, 0.7, 0], [0.28, 0.08, 0.08], "#b9ae98")}
-    </group>
-  );
+  return <group position={position} rotation={[0, -0.25, 0]}>
+    {block([0, 0.18, 0], [0.72, 0.2, 0.42], "#71685c")}
+    {block([0.02, 0.34, 0], [0.38, 0.18, 0.32], "#b9ae98")}
+    {[-0.25, 0.25].map((x) => [-0.22, 0.22].map((z) => (
+      <mesh key={x + ":" + z} position={[x, 0.08, z]}>
+        <cylinderGeometry args={[0.12, 0.12, 0.1, 6]} />
+        <meshStandardMaterial color="#393633" flatShading />
+      </mesh>
+    )))}
+    {block([0.34, 0.48, 0], [0.08, 0.38, 0.08], "#b9ae98")}
+    {block([0.34, 0.7, 0], [0.28, 0.08, 0.08], "#b9ae98")}
+  </group>;
+}
+
+function Astronaut({ movementRef, onSelect }) {
+  const avatar = useRef();
+  const keys = useRef({});
+  const position = useRef({ x: -0.25, y: -1.85 });
+  const facing = useRef(0);
+  const eWasDown = useRef(false);
+
+  useEffect(() => {
+    const down = (event) => {
+      const key = event.key.toLowerCase();
+      if (["arrowup", "arrowdown", "arrowleft", "arrowright", " "].includes(key)) event.preventDefault();
+      keys.current[key] = true;
+    };
+    const up = (event) => { keys.current[event.key.toLowerCase()] = false; };
+    window.addEventListener("keydown", down);
+    window.addEventListener("keyup", up);
+    return () => {
+      window.removeEventListener("keydown", down);
+      window.removeEventListener("keyup", up);
+    };
+  }, []);
+
+  useFrame((_, delta) => {
+    if (!avatar.current) return;
+    const k = keys.current;
+    let dx = 0, dy = 0;
+    if (k.w || k.arrowup) dy += 1;
+    if (k.s || k.arrowdown) dy -= 1;
+    if (k.a || k.arrowleft) dx -= 1;
+    if (k.d || k.arrowright) dx += 1;
+    const moving = dx !== 0 || dy !== 0;
+    if (moving) {
+      const length = Math.hypot(dx, dy);
+      dx /= length; dy /= length;
+      const nextX = position.current.x + dx * delta * 1.15;
+      const nextY = position.current.y + dy * delta * 1.15;
+      if (nextX * nextX + nextY * nextY < 5.25) {
+        position.current.x = nextX;
+        position.current.y = nextY;
+      }
+      facing.current = Math.atan2(dx, dy);
+    }
+    const { x, y } = position.current;
+    const z = Math.sqrt(Math.max(0.1, 2.65 * 2.65 - x * x - y * y)) + 0.09;
+    avatar.current.position.set(x, y, z);
+    avatar.current.rotation.y = facing.current;
+    avatar.current.position.y += moving ? Math.abs(Math.sin(performance.now() * 0.012)) * 0.035 : 0;
+
+    const nearest = STATIONS.map((station) => ({
+      ...station,
+      distance: Math.hypot(station.x - x, station.y - y),
+    })).sort((a, b) => a.distance - b.distance)[0];
+    const canInteract = nearest && nearest.distance < 0.82;
+    if (movementRef) movementRef.current = { moving, nearby: canInteract ? nearest.name : "" };
+    const eDown = !!(k.e || k.enter);
+    if (eDown && !eWasDown.current && canInteract) onSelect(nearest.name);
+    eWasDown.current = eDown;
+  });
+
+  return <group ref={avatar}>
+    {block([0, 0.27, 0], [0.28, 0.36, 0.2], "#d8d2c3")}
+    <mesh position={[0, 0.56, 0]}>
+      <boxGeometry args={[0.3, 0.28, 0.28]} />
+      <meshStandardMaterial color="#b8b4a8" flatShading />
+    </mesh>
+    {block([0, 0.57, 0.145], [0.2, 0.16, 0.025], "#4c5557")}
+    {block([-0.19, 0.3, 0], [0.09, 0.28, 0.1], "#bcb5a6")}
+    {block([0.19, 0.3, 0], [0.09, 0.28, 0.1], "#bcb5a6")}
+    {block([-0.08, 0.04, 0], [0.1, 0.1, 0.16], "#514c45")}
+    {block([0.08, 0.04, 0], [0.1, 0.1, 0.16], "#514c45")}
+    {block([0, 0.34, -0.15], [0.22, 0.24, 0.12], "#82796c")}
+  </group>;
 }
 
 function PixelTerrain() {
@@ -58,10 +139,10 @@ function PixelTerrain() {
   return <group>{details}</group>;
 }
 
-function MoonSurface({ onSelect }) {
+function MoonSurface({ onSelect, movementRef }) {
   const moon = useRef();
   const craters = [[-1.5,1.45,0.4],[-0.2,1.78,0.25],[1.35,1.25,0.5],[1.8,0.1,0.3],[-1.9,0.1,0.28],[0.2,0.25,0.34]];
-  useFrame((_, delta) => { if (moon.current) moon.current.rotation.y += delta * 0.018; });
+  useFrame((_, delta) => { if (moon.current) moon.current.rotation.y += delta * 0.008; });
   return (
     <group ref={moon}>
       <mesh castShadow receiveShadow>
@@ -71,14 +152,8 @@ function MoonSurface({ onSelect }) {
       <PixelTerrain />
       {craters.map(([x,y,r], i) => (
         <group key={i} position={[x,y,Math.sqrt(Math.max(0,2.65*2.65-x*x-y*y))+0.025]}>
-          <mesh rotation={[0,0,0]}>
-            <circleGeometry args={[r, 7]} />
-            <meshStandardMaterial color="#777064" roughness={1} side={THREE.DoubleSide} />
-          </mesh>
-          <mesh position={[0,0.015,0]}>
-            <ringGeometry args={[r*0.68,r,7]} />
-            <meshStandardMaterial color="#c0b7a3" roughness={1} side={THREE.DoubleSide} />
-          </mesh>
+          <mesh><circleGeometry args={[r, 7]} /><meshStandardMaterial color="#777064" roughness={1} side={THREE.DoubleSide} /></mesh>
+          <mesh position={[0,0.015,0]}><ringGeometry args={[r*0.68,r,7]} /><meshStandardMaterial color="#c0b7a3" roughness={1} side={THREE.DoubleSide} /></mesh>
         </group>
       ))}
       <Base position={[-1.05, 0.65, 2.12]} title="MISSION CONTROL" onSelect={onSelect} />
@@ -88,10 +163,7 @@ function MoonSurface({ onSelect }) {
       <Base position={[0.05, -1.55, 1.95]} title="ORBITAL WORKSHOP" onSelect={onSelect} accent="#c2b9a6" width={0.72} />
       <Base position={[1.85, 0.2, 1.75]} title="OBSERVATORY" onSelect={onSelect} accent="#bdb39e" width={0.7} />
       <Rover position={[-1.85, -0.45, 1.8]} />
-      {block([-1.8, -0.72, 1.82], [0.32,0.32,0.32], "#6c6256")}
-      {block([-1.8, -0.48, 1.82], [0.12,0.18,0.12], "#b9b09e")}
-      {block([0.05, -1.15, 2.0], [0.7,0.16,0.28], "#655c51")}
-      {block([0.05, -0.98, 2.0], [0.22,0.18,0.22], "#c2b9a6")}
+      <Astronaut movementRef={movementRef} onSelect={onSelect} />
     </group>
   );
 }
@@ -112,22 +184,20 @@ function Satellite() {
   </group>;
 }
 
-export default function PixelMoon({ onSelect }) {
-  return (
-    <>
-      <color attach="background" args={["#171719"]} />
-      <fog attach="fog" args={["#171719", 12, 24]} />
-      <ambientLight intensity={1.2} />
-      <directionalLight position={[-5, 8, 7]} intensity={2.0} />
-      <pointLight position={[4, 2, -3]} intensity={1.1} color="#b9b0a0" />
-      <Stars radius={80} depth={45} count={1200} factor={2} saturation={0} fade speed={0.2} />
-      <Satellite />
-      <group position={[0, -0.15, 0]}><MoonSurface onSelect={onSelect} /></group>
-      <mesh position={[5, 3.5, -8]}>
-        <sphereGeometry args={[0.78, 12, 10]} />
-        <meshStandardMaterial color="#c9c5b7" emissive="#77766f" emissiveIntensity={0.18} flatShading />
-      </mesh>
-      <OrbitControls enablePan={false} enableZoom={false} autoRotate autoRotateSpeed={0.18} minPolarAngle={0.65} maxPolarAngle={2.35} />
-    </>
-  );
+export default function PixelMoon({ onSelect, movementRef }) {
+  return <>
+    <color attach="background" args={["#171719"]} />
+    <fog attach="fog" args={["#171719", 12, 24]} />
+    <ambientLight intensity={1.2} />
+    <directionalLight position={[-5, 8, 7]} intensity={2.0} />
+    <pointLight position={[4, 2, -3]} intensity={1.1} color="#b9b0a0" />
+    <Stars radius={80} depth={45} count={1200} factor={2} saturation={0} fade speed={0.2} />
+    <Satellite />
+    <group position={[0, -0.15, 0]}><MoonSurface onSelect={onSelect} movementRef={movementRef} /></group>
+    <mesh position={[5, 3.5, -8]}>
+      <sphereGeometry args={[0.78, 12, 10]} />
+      <meshStandardMaterial color="#c9c5b7" emissive="#77766f" emissiveIntensity={0.18} flatShading />
+    </mesh>
+    <OrbitControls enablePan={false} enableZoom={false} autoRotate={false} minPolarAngle={0.65} maxPolarAngle={2.35} />
+  </>;
 }
