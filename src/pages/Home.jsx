@@ -1,4 +1,4 @@
-import { Suspense, useState } from "react";
+import { Suspense, useEffect, useRef, useState } from "react";
 import { Canvas } from "@react-three/fiber";
 import PixelMoon from "../models/PixelMoon";
 
@@ -13,6 +13,20 @@ const stations = {
 
 export default function Home() {
   const [selected, setSelected] = useState("");
+  const [nearby, setNearby] = useState("");
+  const movementRef = useRef({ moving: false, nearby: "" });
+
+  useEffect(() => {
+    let frame;
+    const sync = () => {
+      const next = movementRef.current.nearby;
+      setNearby((current) => current === next ? current : next);
+      frame = requestAnimationFrame(sync);
+    };
+    frame = requestAnimationFrame(sync);
+    return () => cancelAnimationFrame(frame);
+  }, []);
+
   const active = stations[selected];
   return (
     <main className="moon-screen">
@@ -21,34 +35,32 @@ export default function Home() {
         <div className="moon-coordinates">LUNAR ARCHIVE <span>/</span> SECTOR 01</div>
         <div className="signal"><i /> SIGNAL ONLINE</div>
       </header>
-
       <section className="moon-intro">
         <p className="eyebrow">PERSONAL EXPLORATION LOG · 001</p>
         <h1>WALK<br/><span>ON MY MOON.</span></h1>
         <p className="intro-copy">A small world of work, art, and curiosities.<br/>No rush. Take a little walk.</p>
       </section>
-
       <div className="moon-canvas">
         <Canvas camera={{ position: [0, 2.8, 9.4], fov: 37 }} dpr={[1, 1.6]}>
-          <Suspense fallback={null}><PixelMoon onSelect={setSelected} /></Suspense>
+          <Suspense fallback={null}><PixelMoon onSelect={setSelected} movementRef={movementRef} /></Suspense>
         </Canvas>
       </div>
-
       <div className="moon-hud">
         <div><span className="hud-label">CURRENT LOCATION</span><strong>THE MOON · 001</strong></div>
-        <div className="drag-hint">↔ DRAG TO ORBIT <span>·</span> SELECT A STATION</div>
+        <div className="drag-hint">W A S D / ARROWS TO WALK <span>·</span> E TO INTERACT</div>
         <div><span className="hud-label">MISSION STATUS</span><strong>EXPLORATION ACTIVE</strong></div>
       </div>
-
       <aside className="station-index">
         <span className="hud-label">AVAILABLE MODULES</span>
-        {Object.entries(stations).map(([name, item], index) => (
+        {Object.entries(stations).map(([name], index) => (
           <button key={name} className={selected === name ? "station-index-item active" : "station-index-item"} onClick={() => setSelected(name)}>
             <span>{String(index + 1).padStart(2, "0")}</span>{name}
           </button>
         ))}
       </aside>
-
+      <div className="walk-prompt">
+        {nearby ? <> <span className="prompt-key">E</span> INTERACT · {nearby} </> : <> <span className="prompt-key">WASD</span> WALK AROUND THE MOON </>}
+      </div>
       {active && <div className="station-card" role="dialog" aria-modal="false" aria-label={selected}>
         <button className="close-station" onClick={() => setSelected("")} aria-label="Close station">×</button>
         <p className="eyebrow">INCOMING TRANSMISSION · {active.code}</p>
@@ -57,7 +69,6 @@ export default function Home() {
         <p className="station-description">{active.body}</p>
         <span className="station-status">▣ {active.status}</span>
       </div>}
-
       <footer className="moon-footer"><span>PIXEL MOON PROJECT</span><span>EST. 2026</span></footer>
     </main>
   );
