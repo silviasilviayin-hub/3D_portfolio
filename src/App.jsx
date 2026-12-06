@@ -68,7 +68,7 @@ export default function App() {
           <a href="#about">ABOUT</a>
           <a href="#contact">CONTACT</a>
         </nav>
-        <a className="availability" href="mailto:hello@example.com"><i /> OPEN TO OPPORTUNITIES</a>
+        <a className="availability" href="#contact"><i /> OPEN TO OPPORTUNITIES</a>
       </header>
 
       <main id="top">
@@ -113,7 +113,7 @@ export default function App() {
         <section className="contact-section section-wrap" id="contact">
           <span className="eyebrow">HAVE A GOOD ONE IN MIND?</span>
           <h2>Let’s make<br /><em>it happen.</em></h2>
-          <a className="contact-link" href="mailto:hello@example.com">SAY HELLO <span>↗</span></a>
+          <div className="contact-link">CONTACT DETAILS TO BE ADDED <span>↗</span></div>
           <div className="contact-foot"><span>BUILT WITH CURIOSITY</span><span>© 2026 SIRUI YIN</span><a href="#top">BACK TO TOP ↑</a></div>
         </section>
       </main>
